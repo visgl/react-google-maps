@@ -12,14 +12,14 @@
   "dependencies": {
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "styled-components": "^6.6.0"
+    "styled-components": "^6.7.0"
   },
   "devDependencies": {
     "@docusaurus/core": "^3.10.2",
     "@docusaurus/plugin-content-docs": "^3.10.2",
     "@docusaurus/preset-classic": "^3.10.2",
     "@easyops-cn/docusaurus-search-local": "^0.55.3",
-    "babel-plugin-styled-components": "^2.3.1",
+    "babel-plugin-styled-components": "^2.4.0",
     "babel-plugin-version-inline": "^1.0.0",
     "glob": "^14.0.6"
   }

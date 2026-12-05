@@ -82,7 +82,7 @@ beforeEach(() => {
   settingsInstance = {
     fetchAppCheckToken: async () => ({token: ''}),
     experienceIds: []
-  } as google.maps.Settings;
+  } as unknown as google.maps.Settings;
 
   google.maps.Settings = {
     getInstance: () => settingsInstance
