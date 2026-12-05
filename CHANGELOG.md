@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.3](https://github.com/visgl/react-google-maps/compare/v1.10.2...v1.10.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* subscribe path listeners after syncing paths ([#1122](https://github.com/visgl/react-google-maps/issues/1122)) ([c4d42f8](https://github.com/visgl/react-google-maps/commit/c4d42f8fa6b6fb85200f435b6d7ee6b65e106aa2))
+
 ## [1.10.2](https://github.com/visgl/react-google-maps/compare/v1.10.1...v1.10.2) (2026-10-30)
 
 
