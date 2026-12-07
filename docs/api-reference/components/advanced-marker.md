@@ -214,10 +214,9 @@ zooming. With thousands of clickable markers this can block the main
 thread for a long time and make the map unresponsive.
 
 If you need to render a large number of interactive markers, consider
-setting `clickable={false}` and handling pointer events with a single
-event listener on a common parent element (event delegation) instead of
-passing handlers to every marker, or using marker clustering to reduce the
-number of markers on the map.
+reducing the number of markers on the map at the same time, for example
+with marker clustering or by only rendering the markers within the
+current viewport.
 
 :::
 
