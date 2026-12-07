@@ -200,11 +200,25 @@ Controls if the marker should be clickable. If true, the
 marker will be clickable and will be interactive for accessibility purposes
 (e.g., allowing keyboard navigation via arrow keys).
 
-By default, this will automatically be set to true when the `onClick` prop
-is specified.
+By default, this will automatically be set to true when any of the
+`onClick`, `onKeyDown`, `onKeyUp`, `onMouseEnter` or `onMouseLeave` props
+is specified. Set `clickable` explicitly to override this.
 
-It is also automatically set to true when `onKeyDown` or `onKeyUp` is
-specified.
+:::note
+
+Clickable markers have a performance cost when there are a lot of them on
+the map: the Maps JavaScript API has to determine which clickable marker is
+under the pointer, and this work is repeated on every frame while the map
+is zooming. With thousands of clickable markers this can block the main
+thread for a long time and make the map unresponsive.
+
+If you need to render a large number of interactive markers, consider
+setting `clickable={false}` and handling pointer events with a single
+event listener on a common parent element (event delegation) instead of
+passing handlers to every marker, or using marker clustering to reduce the
+number of markers on the map.
+
+:::
 
 #### `draggable`: boolean
 
