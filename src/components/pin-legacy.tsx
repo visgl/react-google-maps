@@ -6,9 +6,11 @@ import {
   useEffect,
   useMemo
 } from 'react';
+import {shallowEqual as isShallowEqual} from 'fast-equals';
 import {AdvancedMarkerContext} from './advanced-marker';
 import {Marker3DContext} from './marker-3d';
 import {useMapsLibrary} from '../hooks/use-maps-library';
+import {useMemoized} from '../hooks/use-memoized';
 import {createPortal} from 'react-dom';
 import {logErrorOnce} from '../libraries/errors';
 
@@ -22,6 +24,11 @@ export type PinProps = PropsWithChildren<google.maps.marker.PinElementOptions>;
  * Component to configure the appearance of an AdvancedMarker or Marker3D
  */
 export const PinLegacy: FunctionComponent<PinProps> = props => {
+  const {children, ...volatilePinViewOptions} = props;
+  const pinViewOptions = useMemoized(volatilePinViewOptions, isShallowEqual);
+  const hasChildren = Boolean(children);
+  const hasMultipleChildren = Children.count(children) > 1;
+
   const advancedMarkerContext = useContext(AdvancedMarkerContext);
   const marker3dContext = useContext(Marker3DContext);
   const advancedMarker = advancedMarkerContext?.marker;
@@ -45,14 +52,10 @@ export const PinLegacy: FunctionComponent<PinProps> = props => {
   useEffect(() => {
     if (!marker3d || !markerLibrary) return;
 
-    const pinViewOptions: google.maps.marker.PinElementOptions = {
-      ...props
-    };
-
     const pinElement = new markerLibrary.PinElement(pinViewOptions);
 
     // Set glyph to glyph container if children are present
-    if (props.children) {
+    if (hasChildren) {
       pinElement.glyph = glyphContainer;
     }
 
@@ -66,7 +69,7 @@ export const PinLegacy: FunctionComponent<PinProps> = props => {
     return () => {
       // Cleanup handled by marker3d removal
     };
-  }, [marker3d, markerLibrary, glyphContainer, props]);
+  }, [marker3d, markerLibrary, glyphContainer, hasChildren, pinViewOptions]);
 
   // Create Pin View instance for AdvancedMarker
   useEffect(() => {
@@ -83,27 +86,23 @@ export const PinLegacy: FunctionComponent<PinProps> = props => {
       return;
     }
 
-    if (props.glyph && props.children) {
+    if (pinViewOptions.glyph && hasChildren) {
       logErrorOnce(
         'The <Pin> component only uses children to render the glyph if both the glyph property and children are present.'
       );
     }
 
-    if (Children.count(props.children) > 1) {
+    if (hasMultipleChildren) {
       logErrorOnce(
         'Passing multiple children to the <Pin> component might lead to unexpected results.'
       );
     }
 
-    const pinViewOptions: google.maps.marker.PinElementOptions = {
-      ...props
-    };
-
     const pinElement = new google.maps.marker.PinElement(pinViewOptions);
 
     // Set glyph to glyph container if children are present (rendered via portal).
     // If both props.glyph and props.children are present, props.children takes priority.
-    if (props.children) {
+    if (hasChildren) {
       pinElement.glyph = glyphContainer;
     }
 
@@ -120,7 +119,14 @@ export const PinLegacy: FunctionComponent<PinProps> = props => {
     if (markerContent) {
       markerContent.appendChild(pinElement.element);
     }
-  }, [advancedMarker, glyphContainer, marker3d, props]);
+  }, [
+    advancedMarker,
+    glyphContainer,
+    marker3d,
+    hasChildren,
+    hasMultipleChildren,
+    pinViewOptions
+  ]);
 
-  return createPortal(props.children, glyphContainer);
+  return createPortal(children, glyphContainer);
 };

@@ -3,6 +3,7 @@ import {initialize, mockInstances} from '@googlemaps/jest-mocks';
 import {cleanup, render} from '@testing-library/react';
 
 import {AdvancedMarker} from '../advanced-marker';
+import {Marker3DContext} from '../marker-3d';
 import {Pin, PinProps} from '../pin';
 import {useMap} from '../../hooks/use-map';
 import {useMapsLibrary} from '../../hooks/use-maps-library';
@@ -89,6 +90,136 @@ test('pin view logs an error when used outside of AdvancedMarker', async () => {
 
   // assert that no instance was created
   expect(mockInstances.get(google.maps.marker.PinElement)).toHaveLength(0);
+});
+
+describe.each([
+  ['modern', true],
+  ['legacy', false]
+])('%s Pin re-rendering', (_name, isModern) => {
+  let customElementsGetSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    const FakePinElement = class extends HTMLElement {
+      glyph: google.maps.marker.PinElementOptions['glyph'] = null;
+      get element() {
+        return this;
+      }
+      constructor(options: google.maps.marker.PinElementOptions) {
+        super();
+        createPinElementSpy(options);
+      }
+    };
+    customElements.define(
+      `fake-pin-${Math.random().toString(36).slice(2)}`,
+      FakePinElement
+    );
+    google.maps.marker.PinElement = markerLib.PinElement =
+      FakePinElement as unknown as typeof google.maps.marker.PinElement;
+
+    const getCustomElement = customElements.get.bind(customElements);
+    customElementsGetSpy = jest
+      .spyOn(customElements, 'get')
+      .mockImplementation(name => {
+        if (name !== 'gmp-pin') return getCustomElement(name);
+        return isModern ? FakePinElement : undefined;
+      });
+  });
+
+  afterEach(() => {
+    customElementsGetSpy.mockRestore();
+  });
+
+  test('does not recreate the PinElement when re-rendered with the same props', async () => {
+    const {rerender} = render(
+      <AdvancedMarker>
+        <Pin background={'yellow'} glyphText={'1'} />
+      </AdvancedMarker>
+    );
+
+    await waitForSpy(createPinElementSpy);
+    expect(createPinElementSpy).toHaveBeenCalledTimes(1);
+    expect(createPinElementSpy.mock.lastCall![0]).toHaveProperty(
+      isModern ? 'glyphText' : 'glyph',
+      '1'
+    );
+
+    for (let i = 0; i < 5; i++) {
+      rerender(
+        <AdvancedMarker>
+          <Pin background={'yellow'} glyphText={'1'} />
+        </AdvancedMarker>
+      );
+    }
+
+    expect(createPinElementSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('does not recreate the PinElement inside Marker3D when re-rendered with the same props', () => {
+    const marker3dContext = {
+      marker: document.createElement(
+        'div'
+      ) as unknown as google.maps.maps3d.Marker3DElement,
+      setContentHandledExternally: () => {}
+    };
+    const renderPin = () => (
+      <Marker3DContext.Provider value={marker3dContext}>
+        <Pin background={'yellow'} glyphText={'1'} />
+      </Marker3DContext.Provider>
+    );
+
+    const {rerender} = render(renderPin());
+    expect(createPinElementSpy).toHaveBeenCalledTimes(1);
+
+    for (let i = 0; i < 5; i++) {
+      rerender(renderPin());
+    }
+
+    expect(createPinElementSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('recreates the PinElement when a prop changes', async () => {
+    const {rerender} = render(
+      <AdvancedMarker>
+        <Pin background={'yellow'} />
+      </AdvancedMarker>
+    );
+
+    await waitForSpy(createPinElementSpy);
+
+    rerender(
+      <AdvancedMarker>
+        <Pin background={'blue'} />
+      </AdvancedMarker>
+    );
+
+    expect(createPinElementSpy).toHaveBeenCalledTimes(2);
+    expect(createPinElementSpy.mock.lastCall![0].background).toBe('blue');
+  });
+
+  test('does not pass children to the PinElement options', async () => {
+    const {rerender} = render(
+      <AdvancedMarker>
+        <Pin background={'yellow'}>
+          <span>glyph</span>
+        </Pin>
+      </AdvancedMarker>
+    );
+
+    await waitForSpy(createPinElementSpy);
+    expect(createPinElementSpy.mock.lastCall![0]).not.toHaveProperty(
+      'children'
+    );
+
+    rerender(
+      <AdvancedMarker>
+        <Pin background={'yellow'}>
+          <span>glyph</span>
+        </Pin>
+      </AdvancedMarker>
+    );
+
+    expect(createPinElementSpy).toHaveBeenCalledTimes(1);
+  });
 });
 
 // skipped due to a broken implementation of Pin in @googlemaps/jest-mocks
