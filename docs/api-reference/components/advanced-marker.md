@@ -207,9 +207,10 @@ is specified. Set `clickable` explicitly to override this.
 :::note
 
 Clickable markers have a performance cost when there are a lot of them on
-the map: the Maps JavaScript API has to determine which clickable marker is
-under the pointer, and this work is repeated on every frame while the map
-is zooming. With thousands of clickable markers this can block the main
+the map: to support keyboard navigation, the Maps JavaScript API updates
+the focus state of every clickable marker (including a visibility check
+via `getBoundingClientRect()`) on each frame while the map is moving or
+zooming. With thousands of clickable markers this can block the main
 thread for a long time and make the map unresponsive.
 
 If you need to render a large number of interactive markers, consider
