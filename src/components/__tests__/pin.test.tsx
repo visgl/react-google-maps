@@ -119,13 +119,10 @@ describe.each([
     const getCustomElement = customElements.get.bind(customElements);
     customElementsGetSpy = jest
       .spyOn(customElements, 'get')
-      .mockImplementation(name =>
-        name === 'gmp-pin'
-          ? isModern
-            ? FakePinElement
-            : undefined
-          : getCustomElement(name)
-      );
+      .mockImplementation(name => {
+        if (name !== 'gmp-pin') return getCustomElement(name);
+        return isModern ? FakePinElement : undefined;
+      });
   });
 
   afterEach(() => {
