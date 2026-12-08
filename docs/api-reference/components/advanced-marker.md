@@ -200,11 +200,27 @@ Controls if the marker should be clickable. If true, the
 marker will be clickable and will be interactive for accessibility purposes
 (e.g., allowing keyboard navigation via arrow keys).
 
-By default, this will automatically be set to true when the `onClick` prop
-is specified.
+By default, this will automatically be set to true when any of the
+`onClick`, `onKeyDown`, `onKeyUp`, `onMouseEnter` or `onMouseLeave` props
+is specified. Set `clickable` explicitly to override this.
 
-It is also automatically set to true when `onKeyDown` or `onKeyUp` is
-specified.
+:::note
+
+Clickable markers have a performance cost when there are a lot of them on
+the map: to support keyboard navigation, the Maps JavaScript API updates
+the focus state of every clickable marker (including a visibility check
+via `getBoundingClientRect()`) on each frame while the map is moving or
+zooming. With thousands of clickable markers this can block the main
+thread for a long time and make the map unresponsive.
+
+If you need to render a large number of interactive markers, consider
+reducing the number of markers on the map at the same time, for example
+with marker clustering or by only rendering the markers within the
+current viewport. For thousands of markers or more, a WebGL-based
+renderer like [deck.gl](../../guides/deckgl-integration.md) is usually
+a better fit than DOM-based markers.
+
+:::
 
 #### `draggable`: boolean
 
