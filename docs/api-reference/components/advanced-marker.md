@@ -216,7 +216,9 @@ thread for a long time and make the map unresponsive.
 If you need to render a large number of interactive markers, consider
 reducing the number of markers on the map at the same time, for example
 with marker clustering or by only rendering the markers within the
-current viewport.
+current viewport. For thousands of markers or more, a WebGL-based
+renderer like [deck.gl](../../guides/deckgl-integration.md) is usually
+a better fit than DOM-based markers.
 
 :::
 
