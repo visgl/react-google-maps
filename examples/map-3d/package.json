@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@turf/destination": "^7.4.0",
+    "@turf/destination": "^7.5.1",
     "@turf/helpers": "^7.4.0",
     "@turf/invariant": "^7.4.0",
     "@vis.gl/react-google-maps": "*",
