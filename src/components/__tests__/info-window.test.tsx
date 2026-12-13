@@ -131,6 +131,43 @@ describe('<InfoWindow> basic functionality', () => {
     });
   });
 
+  test('changing position or pixelOffset does not close and reopen the infowindow', () => {
+    const {rerender} = render(
+      <InfoWindow position={{lat: 1, lng: 2}} pixelOffset={[5, 6]}></InfoWindow>
+    );
+
+    const [iw] = jest.mocked(mockInstances.get(google.maps.InfoWindow));
+    expect(iw.open).toHaveBeenCalledTimes(1);
+    expect(iw.close).not.toHaveBeenCalled();
+
+    rerender(
+      <InfoWindow position={{lat: 3, lng: 4}} pixelOffset={[5, 6]}></InfoWindow>
+    );
+
+    expect(iw.setOptions).toHaveBeenCalled();
+    const [updatedOptions] = iw.setOptions.mock.lastCall as [
+      google.maps.InfoWindowOptions
+    ];
+    expect(updatedOptions.position).toEqual({lat: 3, lng: 4});
+    expect(iw.open).toHaveBeenCalledTimes(1);
+    expect(iw.close).not.toHaveBeenCalled();
+
+    rerender(
+      <InfoWindow
+        position={{lat: 3, lng: 4}}
+        pixelOffset={[10, 20]}></InfoWindow>
+    );
+
+    const [pixelOffsetOptions] = iw.setOptions.mock.lastCall as [
+      google.maps.InfoWindowOptions
+    ];
+    expect(pixelOffsetOptions.pixelOffset).toBeInstanceOf(google.maps.Size);
+    expect(pixelOffsetOptions.pixelOffset?.width).toBe(10);
+    expect(pixelOffsetOptions.pixelOffset?.height).toBe(20);
+    expect(iw.open).toHaveBeenCalledTimes(1);
+    expect(iw.close).not.toHaveBeenCalled();
+  });
+
   test('props get forwarded to openOptions', () => {
     const marker = new google.maps.marker.AdvancedMarkerElement();
 
