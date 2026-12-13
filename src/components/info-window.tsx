@@ -177,8 +177,55 @@ export const InfoWindow: FunctionComponent<
   useMapsEventListener(infoWindow, 'close', onClose);
   useMapsEventListener(infoWindow, 'closeclick', onCloseClick);
 
-  // ---- open info window when content and map are available
   const map = useMap();
+
+  // ---- adjust pixelOffset for AdvancedMarkers with custom content
+  // This runs separately from opening the infowindow below, so that
+  // changing options or pixelOffset only updates the options of the
+  // already open infowindow instead of closing and reopening it,
+  // which made the content flicker on every position change.
+  useEffect(() => {
+    if (!map || !infoWindow || !anchor) return;
+
+    // Only do the infowindow adjusting when dealing with an AdvancedMarker
+    if (isAdvancedMarker(anchor) && anchor.content instanceof Element) {
+      const anchorBcr = anchor?.getBoundingClientRect();
+
+      // This checks whether or not the anchor has custom content with our own
+      // div wrapper. If not, that means we have a regular AdvancedMarker without
+      // children, or an AdvancedMarker that uses the anchorLeft/anchorTop props.
+      // In that case we do not want to adjust the infowindow since it is all handled correctly
+      // by the Google Maps API.
+      if (anchorBcr && anchor.dataset.origin === 'rgm') {
+        // We can safely typecast here since we control that element and we know that
+        // it is a div
+        const anchorDomContent = anchor.content.firstElementChild
+          ?.firstElementChild as Element;
+
+        const contentBcr = anchorDomContent?.getBoundingClientRect();
+
+        // center infowindow above marker
+        const anchorOffsetX =
+          contentBcr.x - anchorBcr.x + (contentBcr.width - anchorBcr.width) / 2;
+
+        const anchorOffsetY = contentBcr.y - anchorBcr.y;
+
+        const opts: google.maps.InfoWindowOptions = {...infoWindowOptions};
+
+        opts.pixelOffset = new google.maps.Size(
+          pixelOffset ? pixelOffset[0] + anchorOffsetX : anchorOffsetX,
+          pixelOffset ? pixelOffset[1] + anchorOffsetY : anchorOffsetY
+        );
+
+        infoWindow.setOptions(opts);
+      }
+    }
+  }, [infoWindow, anchor, map, infoWindowOptions, pixelOffset]);
+
+  // ---- open info window when content and map are available
+  // Options and pixelOffset are intentionally not dependencies here:
+  // they are applied to the open infowindow via setOptions() in the
+  // effects above, so changing them must not close and reopen it.
   useEffect(() => {
     // `anchor === null` means an anchor is defined but not ready yet.
     if (!map || !infoWindow || anchor === null) return;
@@ -187,42 +234,6 @@ export const InfoWindow: FunctionComponent<
     const openOptions: google.maps.InfoWindowOpenOptions = {map};
     if (anchor) {
       openOptions.anchor = anchor;
-
-      // Only do the infowindow adjusting when dealing with an AdvancedMarker
-      if (isAdvancedMarker(anchor) && anchor.content instanceof Element) {
-        const anchorBcr = anchor?.getBoundingClientRect();
-
-        // This checks whether or not the anchor has custom content with our own
-        // div wrapper. If not, that means we have a regular AdvancedMarker without
-        // children, or an AdvancedMarker that uses the anchorLeft/anchorTop props.
-        // In that case we do not want to adjust the infowindow since it is all handled correctly
-        // by the Google Maps API.
-        if (anchorBcr && anchor.dataset.origin === 'rgm') {
-          // We can safely typecast here since we control that element and we know that
-          // it is a div
-          const anchorDomContent = anchor.content.firstElementChild
-            ?.firstElementChild as Element;
-
-          const contentBcr = anchorDomContent?.getBoundingClientRect();
-
-          // center infowindow above marker
-          const anchorOffsetX =
-            contentBcr.x -
-            anchorBcr.x +
-            (contentBcr.width - anchorBcr.width) / 2;
-
-          const anchorOffsetY = contentBcr.y - anchorBcr.y;
-
-          const opts: google.maps.InfoWindowOptions = {...infoWindowOptions};
-
-          opts.pixelOffset = new google.maps.Size(
-            pixelOffset ? pixelOffset[0] + anchorOffsetX : anchorOffsetX,
-            pixelOffset ? pixelOffset[1] + anchorOffsetY : anchorOffsetY
-          );
-
-          infoWindow.setOptions(opts);
-        }
-      }
     }
 
     if (shouldFocus !== undefined) {
@@ -240,7 +251,7 @@ export const InfoWindow: FunctionComponent<
 
       infoWindow.close();
     };
-  }, [infoWindow, anchor, map, shouldFocus, infoWindowOptions, pixelOffset]);
+  }, [infoWindow, anchor, map, shouldFocus]);
 
   /* eslint-disable react-hooks/refs -- intentional access to refs during render to avoid cascading renders when creating portals */
   return (
