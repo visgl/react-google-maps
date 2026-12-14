@@ -174,7 +174,20 @@ export const InfoWindow: FunctionComponent<
   );
 
   // ---- bind event handlers
-  useMapsEventListener(infoWindow, 'close', onClose);
+  // Track whether the infowindow is currently open, so a width change
+  // (below) does not reopen a window the user already closed. The
+  // internal close/reopen for a width change must not fire onClose,
+  // since the documented pattern unmounts the component in onClose.
+  const isOpenRef = useRef(false);
+  const suppressedCloseEventsRef = useRef(0);
+  useMapsEventListener(infoWindow, 'close', () => {
+    if (suppressedCloseEventsRef.current > 0) {
+      suppressedCloseEventsRef.current -= 1;
+      return;
+    }
+    isOpenRef.current = false;
+    onClose?.();
+  });
   useMapsEventListener(infoWindow, 'closeclick', onCloseClick);
 
   const map = useMap();
@@ -223,12 +236,9 @@ export const InfoWindow: FunctionComponent<
   }, [infoWindow, anchor, map, infoWindowOptions, pixelOffset]);
 
   // ---- open info window when content and map are available
-  // Most options and pixelOffset are intentionally not dependencies
-  // here: they are applied to the open infowindow via setOptions() in
-  // the effects above, so changing them must not close and reopen it.
-  // minWidth and maxWidth are the exception, since they only take
-  // effect when the infowindow opens, so changing them reopens it.
-  const {minWidth, maxWidth} = infoWindowOptions;
+  // Options and pixelOffset are intentionally not dependencies here:
+  // they are applied to the open infowindow via setOptions() in the
+  // effects above, so changing them must not close and reopen it.
   useEffect(() => {
     // `anchor === null` means an anchor is defined but not ready yet.
     if (!map || !infoWindow || anchor === null) return;
@@ -244,6 +254,7 @@ export const InfoWindow: FunctionComponent<
     }
 
     infoWindow.open(openOptions);
+    isOpenRef.current = true;
 
     return () => {
       // Note: when the infowindow has an anchor, it will automatically show up again when the
@@ -252,9 +263,43 @@ export const InfoWindow: FunctionComponent<
       // More information here: https://issuetracker.google.com/issues/343750849
       if (isOpenedWithAnchor) infoWindow.set('anchor', null);
 
+      isOpenRef.current = false;
       infoWindow.close();
     };
-    // minWidth/maxWidth are dependencies on purpose, see comment above.
+  }, [infoWindow, anchor, map, shouldFocus]);
+
+  // ---- reopen when minWidth or maxWidth changes
+  // Width options only take effect when the infowindow opens, so an
+  // open infowindow is closed and reopened to apply a new width. The
+  // close event from this internal reopen is suppressed so onClose
+  // does not fire, and a window the user already closed stays closed.
+  const {minWidth, maxWidth} = infoWindowOptions;
+  const prevWidthsRef = useRef<{
+    minWidth?: number | null;
+    maxWidth?: number | null;
+  } | null>(null);
+  useEffect(() => {
+    const prevWidths = prevWidthsRef.current;
+    prevWidthsRef.current = {minWidth, maxWidth};
+
+    if (!prevWidths) return;
+    if (prevWidths.minWidth === minWidth && prevWidths.maxWidth === maxWidth) {
+      return;
+    }
+    if (!map || !infoWindow || anchor === null || !isOpenRef.current) return;
+
+    const openOptions: google.maps.InfoWindowOpenOptions = {map};
+    if (anchor) {
+      openOptions.anchor = anchor;
+    }
+    if (shouldFocus !== undefined) {
+      openOptions.shouldFocus = shouldFocus;
+    }
+
+    suppressedCloseEventsRef.current += 1;
+    infoWindow.close();
+    infoWindow.open(openOptions);
+    isOpenRef.current = true;
   }, [infoWindow, anchor, map, shouldFocus, minWidth, maxWidth]);
 
   /* eslint-disable react-hooks/refs -- intentional access to refs during render to avoid cascading renders when creating portals */
