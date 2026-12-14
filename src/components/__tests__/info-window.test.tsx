@@ -131,6 +131,138 @@ describe('<InfoWindow> basic functionality', () => {
     });
   });
 
+  test('changing position or pixelOffset does not close and reopen the infowindow', () => {
+    const {rerender} = render(
+      <InfoWindow position={{lat: 1, lng: 2}} pixelOffset={[5, 6]}></InfoWindow>
+    );
+
+    const [iw] = jest.mocked(mockInstances.get(google.maps.InfoWindow));
+    expect(iw.open).toHaveBeenCalledTimes(1);
+    expect(iw.close).not.toHaveBeenCalled();
+
+    rerender(
+      <InfoWindow position={{lat: 3, lng: 4}} pixelOffset={[5, 6]}></InfoWindow>
+    );
+
+    expect(iw.setOptions).toHaveBeenCalled();
+    const [updatedOptions] = iw.setOptions.mock.lastCall as [
+      google.maps.InfoWindowOptions
+    ];
+    expect(updatedOptions.position).toEqual({lat: 3, lng: 4});
+    expect(iw.open).toHaveBeenCalledTimes(1);
+    expect(iw.close).not.toHaveBeenCalled();
+
+    rerender(
+      <InfoWindow
+        position={{lat: 3, lng: 4}}
+        pixelOffset={[10, 20]}></InfoWindow>
+    );
+
+    const [pixelOffsetOptions] = iw.setOptions.mock.lastCall as [
+      google.maps.InfoWindowOptions
+    ];
+    expect(pixelOffsetOptions.pixelOffset).toBeInstanceOf(google.maps.Size);
+    expect(pixelOffsetOptions.pixelOffset?.width).toBe(10);
+    expect(pixelOffsetOptions.pixelOffset?.height).toBe(20);
+    expect(iw.open).toHaveBeenCalledTimes(1);
+    expect(iw.close).not.toHaveBeenCalled();
+  });
+
+  test('changing minWidth or maxWidth closes and reopens the infowindow', () => {
+    const {rerender} = render(
+      <InfoWindow
+        position={{lat: 1, lng: 2}}
+        minWidth={200}
+        maxWidth={300}></InfoWindow>
+    );
+
+    const [iw] = jest.mocked(mockInstances.get(google.maps.InfoWindow));
+    expect(iw.open).toHaveBeenCalledTimes(1);
+    expect(iw.close).not.toHaveBeenCalled();
+
+    // width options only take effect when the infowindow opens
+    rerender(
+      <InfoWindow
+        position={{lat: 1, lng: 2}}
+        minWidth={250}
+        maxWidth={300}></InfoWindow>
+    );
+
+    expect(iw.close).toHaveBeenCalledTimes(1);
+    expect(iw.open).toHaveBeenCalledTimes(2);
+
+    rerender(
+      <InfoWindow
+        position={{lat: 1, lng: 2}}
+        minWidth={250}
+        maxWidth={400}></InfoWindow>
+    );
+
+    expect(iw.close).toHaveBeenCalledTimes(2);
+    expect(iw.open).toHaveBeenCalledTimes(3);
+
+    // a position change with unchanged widths must not reopen it
+    rerender(
+      <InfoWindow
+        position={{lat: 3, lng: 4}}
+        minWidth={250}
+        maxWidth={400}></InfoWindow>
+    );
+
+    expect(iw.close).toHaveBeenCalledTimes(2);
+    expect(iw.open).toHaveBeenCalledTimes(3);
+  });
+
+  test('changing width does not fire onClose', () => {
+    const onCloseSpy = jest.fn();
+    const listeners: Record<string, () => void> = {};
+    jest
+      .mocked(google.maps.event)
+      .addListener.mockImplementation((_, name, handler) => {
+        listeners[name as string] = handler as () => void;
+        return {remove: jest.fn()};
+      });
+
+    const {rerender} = render(
+      <InfoWindow minWidth={200} onClose={onCloseSpy}></InfoWindow>
+    );
+    const [iw] = jest.mocked(mockInstances.get(google.maps.InfoWindow));
+    // the real API fires the close event when close() is called
+    iw.close.mockImplementation(() => listeners['close']());
+
+    rerender(<InfoWindow minWidth={250} onClose={onCloseSpy}></InfoWindow>);
+
+    expect(iw.close).toHaveBeenCalledTimes(1);
+    expect(iw.open).toHaveBeenCalledTimes(2);
+    expect(onCloseSpy).not.toHaveBeenCalled();
+  });
+
+  test('changing width does not reopen a window closed by the user', () => {
+    const onCloseSpy = jest.fn();
+    const listeners: Record<string, () => void> = {};
+    jest
+      .mocked(google.maps.event)
+      .addListener.mockImplementation((_, name, handler) => {
+        listeners[name as string] = handler as () => void;
+        return {remove: jest.fn()};
+      });
+
+    const {rerender} = render(
+      <InfoWindow minWidth={200} onClose={onCloseSpy}></InfoWindow>
+    );
+    const [iw] = jest.mocked(mockInstances.get(google.maps.InfoWindow));
+    expect(iw.open).toHaveBeenCalledTimes(1);
+
+    // user closes the window, component stays mounted
+    listeners['close']();
+    expect(onCloseSpy).toHaveBeenCalledTimes(1);
+
+    rerender(<InfoWindow minWidth={250} onClose={onCloseSpy}></InfoWindow>);
+
+    expect(iw.close).not.toHaveBeenCalled();
+    expect(iw.open).toHaveBeenCalledTimes(1);
+  });
+
   test('props get forwarded to openOptions', () => {
     const marker = new google.maps.marker.AdvancedMarkerElement();
 
