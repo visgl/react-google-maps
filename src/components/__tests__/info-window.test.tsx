@@ -168,6 +168,51 @@ describe('<InfoWindow> basic functionality', () => {
     expect(iw.close).not.toHaveBeenCalled();
   });
 
+  test('changing minWidth or maxWidth closes and reopens the infowindow', () => {
+    const {rerender} = render(
+      <InfoWindow
+        position={{lat: 1, lng: 2}}
+        minWidth={200}
+        maxWidth={300}></InfoWindow>
+    );
+
+    const [iw] = jest.mocked(mockInstances.get(google.maps.InfoWindow));
+    expect(iw.open).toHaveBeenCalledTimes(1);
+    expect(iw.close).not.toHaveBeenCalled();
+
+    // width options only take effect when the infowindow opens
+    rerender(
+      <InfoWindow
+        position={{lat: 1, lng: 2}}
+        minWidth={250}
+        maxWidth={300}></InfoWindow>
+    );
+
+    expect(iw.close).toHaveBeenCalledTimes(1);
+    expect(iw.open).toHaveBeenCalledTimes(2);
+
+    rerender(
+      <InfoWindow
+        position={{lat: 1, lng: 2}}
+        minWidth={250}
+        maxWidth={400}></InfoWindow>
+    );
+
+    expect(iw.close).toHaveBeenCalledTimes(2);
+    expect(iw.open).toHaveBeenCalledTimes(3);
+
+    // a position change with unchanged widths must not reopen it
+    rerender(
+      <InfoWindow
+        position={{lat: 3, lng: 4}}
+        minWidth={250}
+        maxWidth={400}></InfoWindow>
+    );
+
+    expect(iw.close).toHaveBeenCalledTimes(2);
+    expect(iw.open).toHaveBeenCalledTimes(3);
+  });
+
   test('props get forwarded to openOptions', () => {
     const marker = new google.maps.marker.AdvancedMarkerElement();
 
