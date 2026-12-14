@@ -213,6 +213,56 @@ describe('<InfoWindow> basic functionality', () => {
     expect(iw.open).toHaveBeenCalledTimes(3);
   });
 
+  test('changing width does not fire onClose', () => {
+    const onCloseSpy = jest.fn();
+    const listeners: Record<string, () => void> = {};
+    jest
+      .mocked(google.maps.event)
+      .addListener.mockImplementation((_, name, handler) => {
+        listeners[name as string] = handler as () => void;
+        return {remove: jest.fn()};
+      });
+
+    const {rerender} = render(
+      <InfoWindow minWidth={200} onClose={onCloseSpy}></InfoWindow>
+    );
+    const [iw] = jest.mocked(mockInstances.get(google.maps.InfoWindow));
+    // the real API fires the close event when close() is called
+    iw.close.mockImplementation(() => listeners['close']());
+
+    rerender(<InfoWindow minWidth={250} onClose={onCloseSpy}></InfoWindow>);
+
+    expect(iw.close).toHaveBeenCalledTimes(1);
+    expect(iw.open).toHaveBeenCalledTimes(2);
+    expect(onCloseSpy).not.toHaveBeenCalled();
+  });
+
+  test('changing width does not reopen a window closed by the user', () => {
+    const onCloseSpy = jest.fn();
+    const listeners: Record<string, () => void> = {};
+    jest
+      .mocked(google.maps.event)
+      .addListener.mockImplementation((_, name, handler) => {
+        listeners[name as string] = handler as () => void;
+        return {remove: jest.fn()};
+      });
+
+    const {rerender} = render(
+      <InfoWindow minWidth={200} onClose={onCloseSpy}></InfoWindow>
+    );
+    const [iw] = jest.mocked(mockInstances.get(google.maps.InfoWindow));
+    expect(iw.open).toHaveBeenCalledTimes(1);
+
+    // user closes the window, component stays mounted
+    listeners['close']();
+    expect(onCloseSpy).toHaveBeenCalledTimes(1);
+
+    rerender(<InfoWindow minWidth={250} onClose={onCloseSpy}></InfoWindow>);
+
+    expect(iw.close).not.toHaveBeenCalled();
+    expect(iw.open).toHaveBeenCalledTimes(1);
+  });
+
   test('props get forwarded to openOptions', () => {
     const marker = new google.maps.marker.AdvancedMarkerElement();
 
