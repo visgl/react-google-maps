@@ -223,9 +223,12 @@ export const InfoWindow: FunctionComponent<
   }, [infoWindow, anchor, map, infoWindowOptions, pixelOffset]);
 
   // ---- open info window when content and map are available
-  // Options and pixelOffset are intentionally not dependencies here:
-  // they are applied to the open infowindow via setOptions() in the
-  // effects above, so changing them must not close and reopen it.
+  // Most options and pixelOffset are intentionally not dependencies
+  // here: they are applied to the open infowindow via setOptions() in
+  // the effects above, so changing them must not close and reopen it.
+  // minWidth and maxWidth are the exception, since they only take
+  // effect when the infowindow opens, so changing them reopens it.
+  const {minWidth, maxWidth} = infoWindowOptions;
   useEffect(() => {
     // `anchor === null` means an anchor is defined but not ready yet.
     if (!map || !infoWindow || anchor === null) return;
@@ -251,7 +254,8 @@ export const InfoWindow: FunctionComponent<
 
       infoWindow.close();
     };
-  }, [infoWindow, anchor, map, shouldFocus]);
+    // minWidth/maxWidth are dependencies on purpose, see comment above.
+  }, [infoWindow, anchor, map, shouldFocus, minWidth, maxWidth]);
 
   /* eslint-disable react-hooks/refs -- intentional access to refs during render to avoid cascading renders when creating portals */
   return (
