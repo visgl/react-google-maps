@@ -221,7 +221,7 @@ function useAdvancedMarker(props: AdvancedMarkerProps) {
     anchorTop
   } = props;
 
-  const numChildren = Children.count(children);
+  const hasChildren = Children.count(children) > 0;
 
   // create an AdvancedMarkerElement instance and add it to the map once available
   useEffect(() => {
@@ -235,7 +235,7 @@ function useAdvancedMarker(props: AdvancedMarkerProps) {
 
     // create the container for marker content if there are children
     let contentElement: CustomMarkerContent = null;
-    if (numChildren > 0) {
+    if (hasChildren) {
       contentElement = document.createElement('div');
 
       newMarker.content = contentElement;
@@ -248,25 +248,25 @@ function useAdvancedMarker(props: AdvancedMarkerProps) {
       setMarker(null);
       setContentContainer(null);
     };
-  }, [map, markerLibrary, numChildren]);
+  }, [map, markerLibrary, hasChildren]);
 
   // When no children are present we don't have our own wrapper div
   // which usually gets the user provided className. In this case
   // we set the className directly on the marker.content element that comes
   // with the AdvancedMarker.
   useEffect(() => {
-    if (!marker?.content || !isElementNode(marker.content) || numChildren > 0)
+    if (!marker?.content || !isElementNode(marker.content) || hasChildren)
       return;
 
     marker.content.className = className ?? '';
-  }, [marker, className, numChildren]);
+  }, [marker, className, hasChildren]);
 
   useAdvancedMarkerAnchoring(
     marker,
     anchorPoint,
     anchorLeft,
     anchorTop,
-    numChildren > 0
+    hasChildren
   );
 
   // copy other props

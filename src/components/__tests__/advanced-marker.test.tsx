@@ -166,6 +166,38 @@ describe('map and marker-library loaded', () => {
     ).toBeTruthy();
   });
 
+  test('keeps the marker and its content when the number of children changes', async () => {
+    const mounted = jest.fn();
+    const Child = () => {
+      React.useEffect(() => mounted(), []);
+      return <span data-testid={'child'} />;
+    };
+
+    const {rerender} = render(
+      <AdvancedMarker position={{lat: 0, lng: 0}}>
+        <Child />
+      </AdvancedMarker>
+    );
+    const marker = await waitForMockInstance(
+      google.maps.marker.AdvancedMarkerElement
+    );
+    const content = marker.content as HTMLElement;
+    const child = queryByTestId(content, 'child');
+
+    rerender(
+      <AdvancedMarker position={{lat: 0, lng: 0}}>
+        <Child />
+        <span data-testid={'second-child'} />
+      </AdvancedMarker>
+    );
+
+    expect(createMarkerSpy).toHaveBeenCalledTimes(1);
+    expect(marker.map).toBe(mapInstance);
+    expect(queryByTestId(content, 'second-child')).toBeTruthy();
+    expect(queryByTestId(content, 'child')).toBe(child);
+    expect(mounted).toHaveBeenCalledTimes(1);
+  });
+
   test('disables custom content pointer targeting when clickable toggles off', async () => {
     const handleClick = jest.fn();
 
